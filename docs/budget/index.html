@@ -260,6 +260,13 @@ nav.nav button svg{width:20px;height:20px}
 .acc-chip.env{background:linear-gradient(145deg,rgba(255,122,46,.35),rgba(255,207,110,.18));font-size:22px}
 .acc-bal small{font-size:13px;color:var(--muted);letter-spacing:0;font-weight:400;margin-left:6px}
 .env-list .row{grid-template-columns:42px minmax(0,1fr) auto;padding:8px 0}
+.env-list .link{align-self:flex-start;margin-top:6px}
+.who{display:flex;flex-direction:column;gap:8px}
+.who-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:14px}
+.who-row .av{width:32px;height:32px;font-size:13px}
+.who-row b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who-row small{color:var(--muted);font-size:12px}
+.who-row .num{font-weight:500;min-width:72px;text-align:right}
 @media (prefers-reduced-motion:reduce){.track i{transition:none}}
 </style>
 </head>
@@ -352,6 +359,8 @@ nav.nav button svg{width:20px;height:20px}
         <div class="field" id="subField"><label for="fSub">Sous-catégorie</label><select id="fSub"></select></div>
         <p class="type-desc" id="catHint" aria-live="polite"></p>
         <div class="field full" id="envField" hidden><label for="fEnv">Pour une envie (facultatif)</label><select id="fEnv"></select></div>
+        <div class="field" id="whoField" hidden><label for="fWho">Pour qui ?</label><input id="fWho" list="whoList" maxlength="30" placeholder="Maman, Léo…" autocomplete="off"><datalist id="whoList"></datalist></div>
+        <div class="field" id="whatField" hidden><label for="fWhat">Pour quoi ?</label><input id="fWhat" maxlength="60" placeholder="Pull, Lego…"></div>
         <button class="primary" type="submit" id="submitBtn">Ajouter la dépense</button>
       </form>
     </div>
@@ -769,7 +778,9 @@ function render(){
   $("daySub").textContent=endOfDay==null?"":(dayFuture?"Solde prévu le soir : ":"Solde le soir : ")+fmt(endOfDay);
   $("dayList").innerHTML=dayList.length?dayList.map(i=>{
     const en=i.env&&S.budgets.find(b=>b.id===i.env);
-    const meta=i.type==="depense"?esc(i.cat||"Autre")+(en?" · "+esc(en.icon||"✨")+" "+esc(en.name):""):i.type==="virement"?(i.tr==="out"?"Depuis ton épargne vers le compte courant":"Du compte courant vers ton épargne"):(i.type==="revenu"?"Revenu":"Prélèvement")+" mensuel";
+    const ex0=i.src==="expenses"&&S.expenses.find(e=>e.id===i.id);
+    const extra=ex0&&(ex0.who||ex0.what)?" · "+[ex0.who?"pour "+esc(ex0.who):"",esc(ex0.what||"")].filter(Boolean).join(" · "):"";
+    const meta=i.type==="depense"?esc(i.cat||"Autre")+(en?" · "+esc(en.icon||"✨")+" "+esc(en.name):"")+extra:i.type==="virement"?(i.tr==="out"?"Depuis ton épargne vers le compte courant":"Du compte courant vers ton épargne"):(i.type==="revenu"?"Revenu":"Prélèvement")+" mensuel";
     return `<div class="row${dayFuture?" future":""}" style="grid-template-columns:minmax(0,1fr) auto 30px">
       <div class="what"><div class="t">${esc(i.label)}</div><div class="m">${i.example?'<span class="tag">exemple</span>':""}${meta}${dayFuture?" · prévu":""}</div></div>
       <div class="amt num"><span class="a ${i.amount>0?"pos":""}">${signed(i.amount)}</span></div>
@@ -892,8 +903,10 @@ function renderSavings(){
   });
 })();
 document.addEventListener("click",async e=>{
+  const eo=e.target.closest("[data-envall]");
+  if(eo){const id=eo.dataset.envall;envOpen.has(id)?envOpen.delete(id):envOpen.add(id);render();return}
   const ea=e.target.closest("[data-envadd]");
-  if(ea){setKind("depense");$("fDate").value=todayIso;show("add");$("fEnv").value=ea.dataset.envadd;envManual=true;$("fLabel").focus();return}
+  if(ea){setKind("depense");$("fDate").value=todayIso;show("add");$("fEnv").value=ea.dataset.envadd;envManual=true;syncEnvExtra();$("fLabel").focus();return}
   const ee=e.target.closest("[data-envedit]");
   if(ee){const b=S.budgets.find(x=>x.id===ee.dataset.envedit);if(!b)return;
     $("env-"+b.id).innerHTML=`<input id="envIn-${b.id}" inputmode="decimal" value="${String(b.amount).replace(".",",")}" aria-label="Nouveau budget"><button class="small-btn" data-envsave="${b.id}">Enregistrer</button><button class="link" data-trcancel>Annuler</button>`;
@@ -971,7 +984,9 @@ function renderBudgets(items,PR,isCur){
         <button class="del" aria-label="Supprimer l'envie ${esc(b.name)}" data-del="budgets:${b.id}">×</button></div>
       <div class="acc-bal num ${left<0?"neg":""}">${left<0?"−"+fmt(-left):fmt(left)}<small>${left<0?"de dépassement":"restants sur "+fmt(+b.amount)}</small></div>
       <div class="acc-cap"><div class="track"><i class="${left<0?"over":""}" style="width:${p}%"></i></div><span class="num">${fmt(spent)} dépensés${dl>0&&left>0?` · ≈ ${fmt(left/dl)} par jour d'ici là`:""}</span></div>
-      ${ex.length?`<div class="list env-list">${ex.slice(0,4).map(e=>`<div class="row"><div class="day"><b>${+e.date.slice(8)}</b>${new Date(e.date+"T12:00").toLocaleDateString("fr-FR",{month:"short"})}</div><div class="what"><div class="t">${esc(e.label)}</div></div><div class="amt num"><span class="a">${signed(-e.amount)}</span></div></div>`).join("")}${ex.length>4?`<p class="empty" style="font-size:12.5px">et ${ex.length-4} autre${ex.length>5?"s":""}</p>`:""}</div>`:""}
+      ${(()=>{const pp=new Map();ex.forEach(e=>{const w=(e.who||"").trim();if(!w)return;const k=w.toLowerCase(),o=pp.get(k)||{w,n:0,t:0};o.n++;o.t+=+e.amount||0;pp.set(k,o)});
+        return pp.size?`<div class="who"><span class="lbl">Par personne</span>${[...pp.values()].sort((a,b)=>b.t-a.t).map(o=>`<div class="who-row"><span class="av out">${esc(o.w.charAt(0).toUpperCase())}</span><b>${esc(o.w)}</b><small>${o.n} achat${o.n>1?"s":""}</small><span class="num">${fmt(o.t)}</span></div>`).join("")}</div>`:""})()}
+      ${ex.length?`<div class="list env-list">${(envOpen.has(b.id)?ex:ex.slice(0,4)).map(e=>`<div class="row"><div class="day"><b>${+e.date.slice(8)}</b>${new Date(e.date+"T12:00").toLocaleDateString("fr-FR",{month:"short"})}</div><div class="what"><div class="t">${esc(e.label)}</div>${e.who||e.what?`<div class="m">${[e.who?"pour "+esc(e.who):"",esc(e.what||"")].filter(Boolean).join(" · ")}</div>`:""}</div><div class="amt num"><span class="a">${signed(-e.amount)}</span></div></div>`).join("")}${ex.length>4?`<button class="link" data-envall="${b.id}">${envOpen.has(b.id)?"Voir moins":`Tout voir (${ex.length})`}</button>`:""}</div>`:""}
       <div class="acc-actions" id="env-${b.id}"><button class="small-btn" data-envadd="${b.id}">+ Ajouter une dépense</button><button class="link" data-envedit="${b.id}">Modifier le budget</button></div>
     </div>`;
   }).join(""):`<p class="empty">Noël, un voyage, des cadeaux… Crée une envie avec son budget, puis rattache-lui tes dépenses.</p>`;
@@ -983,13 +998,26 @@ function renderBudgets(items,PR,isCur){
   $("fEnv").innerHTML=`<option value="">Aucune</option>`+ev.map(b=>`<option value="${b.id}">${esc((b.icon||"✨")+" "+b.name)}</option>`).join("");
   $("fEnv").value=ev.some(b=>b.id===cur)?cur:"";
   $("envField").hidden=!(ev.length&&kind==="depense");
+  syncEnvExtra();
 }
 let envManual=false;
+const envOpen=new Set();
+// « Pour qui / pour quoi » : seulement quand la dépense va dans une envie.
+function syncEnvExtra(){
+  const on=!$("envField").hidden&&!!$("fEnv").value;
+  $("whoField").hidden=$("whatField").hidden=!on;
+  if(!on) return;
+  const env=$("fEnv").value, seen=new Map();
+  // d'abord les personnes de cette envie, puis celles des autres envies
+  [...S.expenses.filter(e=>e.env===env),...S.expenses.filter(e=>e.env&&e.env!==env)].forEach(e=>{const w=(e.who||"").trim();if(w&&!seen.has(w.toLowerCase()))seen.set(w.toLowerCase(),w)});
+  $("whoList").innerHTML=[...seen.values()].map(w=>`<option value="${esc(w)}"></option>`).join("");
+}
 function autoEnv(){
   if(envManual) return;
   const n=" "+normTxt($("fLabel").value)+" ";
   const e=S.budgets.find(b=>b.type==="envie"&&normTxt(b.name).length>2&&n.includes(" "+normTxt(b.name)+" "));
   $("fEnv").value=e?e.id:"";
+  syncEnvExtra();
 }
 (function(){
   $("cbCat").innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
@@ -1021,7 +1049,7 @@ function autoEnv(){
       ["envName","envAmt","envDate"].forEach(id=>$(id).value="");envIcon="✨";envPreset="";chips();toast(`Envie « ${name} » créée`);
     }catch(e){err(e)}
   });
-  $("fEnv").onchange=()=>{envManual=true};
+  $("fEnv").onchange=()=>{envManual=true;syncEnvExtra()};
   $("fLabel").addEventListener("input",autoEnv);
 })();
 
@@ -1283,6 +1311,7 @@ function setKind(k){
   $("dateField").hidden=!dep;$("dayField").hidden=dep;
   $("catField").hidden=$("subField").hidden=k==="revenu";
   $("envField").hidden=!(dep&&S.budgets.some(b=>b.type==="envie"));
+  syncEnvExtra();
   if(k==="prelevement"&&$("fCat").value==="Courses"){$("fCat").value="Logement";fillSubs()}
   $("fLabel").placeholder=dep?"Courses Carrefour":k==="revenu"?"Salaire":"Loyer";
   if(k==="revenu") $("catHint").textContent=""; else autoCat();
@@ -1299,7 +1328,9 @@ $("addForm").addEventListener("submit",async e=>{
     if(kind==="depense"){
       const date=$("fDate").value||todayIso;
       const env=$("fEnv").value, cat=$("fCat").value;
-      await store.add("expenses",env?{label,amount,date,cat,sub:$("fSub").value,env}:{label,amount,date,cat,sub:$("fSub").value});
+      const o={label,amount,date,cat,sub:$("fSub").value};
+      if(env){o.env=env;const who=$("fWho").value.trim(),what=$("fWhat").value.trim();if(who)o.who=who;if(what)o.what=what}
+      await store.add("expenses",o);
       const [yy,mm]=date.split("-").map(Number); view={y:yy,m:mm-1}; selDay=date;
       const bud=S.budgets.find(b=>b.type==="cat"&&b.cat===cat), cp=periodOf(todayIso);
       if(bud&&date===todayIso){const o=catBudget(bud,monthItems(cp.y,cp.m),periodRange(cp.y,cp.m),true);
@@ -1311,7 +1342,7 @@ $("addForm").addEventListener("submit",async e=>{
       await store.add("recurring",kind==="prelevement"?{label,amount,day,kind,cat:$("fCat").value,sub:$("fSub").value}:{label,amount,day,kind});
       toast(kind==="revenu"?"Revenu ajouté":"Prélèvement ajouté");
     }
-    $("fLabel").value="";$("fAmount").value="";$("fDay").value="";catManual=false;$("catHint").textContent="";envManual=false;$("fEnv").value="";
+    $("fLabel").value="";$("fAmount").value="";$("fDay").value="";catManual=false;$("catHint").textContent="";envManual=false;$("fEnv").value="";$("fWho").value="";$("fWhat").value="";syncEnvExtra();
     render();
   }catch(e){err(e)}
 });

@@ -202,6 +202,7 @@ Le dossier `docs/budget/` contient une septième application, **Budget du foyer*
 - **Calendrier** : chaque jour du mois avec ses opérations et le solde du soir.
 - **Ajouter** : une dépense datée, ou un revenu ou un prélèvement qui revient chaque mois.
 - **Camembert** : la répartition par catégorie, puis par sous-catégorie.
+- **Budgets** : un budget par jour ou par mois pour une catégorie (ce qu'il reste à dépenser aujourd'hui), et des envies (Noël, voyage, cadeaux…) avec leur budget et leurs dépenses.
 - **Épargne** : Livret A, LDDS, LEP, PEL, assurance-vie, PEA… avec taux, plafonds, virements automatiques et projection à 12 mois.
 
 Elle est en ligne à l'adresse **https://zcabande-arch.github.io/D-clic-/budget/** : ouvre-la dans Safari et ajoute-la à l'écran d'accueil.
